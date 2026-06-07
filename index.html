@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minis Packer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #111827;
+      --surface: #1f2937;
+      --border:  #374151;
+      --accent:  #6366f1;
+      --danger:  #ef4444;
+      --warn:    #f59e0b;
+      --success: #22c55e;
+      --text:    #f9fafb;
+      --muted:   #9ca3af;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 16px; }
+    h2 { font-size: 1rem; font-weight: 600; margin-bottom: 10px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+      -webkit-appearance: none;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: opacity 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: default; }
+
+    .msg { font-size: 0.8rem; margin-top: 8px; min-height: 1.2em; }
+    .msg.err { color: var(--danger); }
+    .msg.ok  { color: var(--success); }
+
+    details { margin-top: 8px; }
+    details summary {
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 4px 0;
+      user-select: none;
+      list-style: none;
+    }
+    details summary::before { content: '▶ '; }
+    details[open] summary::before { content: '▼ '; }
+    .help-body {
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 8px 0 2px;
+      line-height: 1.6;
+    }
+    .help-body code {
+      background: var(--bg);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: monospace;
+      font-size: 0.85em;
+      color: var(--text);
+    }
+    .help-body ol { padding-left: 18px; margin-top: 4px; }
+    .help-body li { margin-bottom: 4px; }
+
+    /* Summary stats */
+    .stats { display: flex; gap: 8px; margin-bottom: 4px; }
+    .stat  { flex: 1; text-align: center; background: var(--bg); border-radius: 8px; padding: 10px 4px; }
+    .stat-n { font-size: 1.5rem; font-weight: 700; }
+    .stat-l { font-size: 0.65rem; color: var(--muted); margin-top: 2px; }
+
+    /* Tray */
+    .tray-hdr {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 6px;
+    }
+    .tray-name { font-weight: 600; }
+    .tray-util { font-size: 0.75rem; color: var(--muted); }
+    .tray-warn { font-size: 0.75rem; color: var(--warn); margin-bottom: 6px; }
+
+    /* Grid */
+    .tray-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 1px;
+      background: #2d3748;
+      border: 2px solid #2d3748;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.42rem;
+      font-weight: 700;
+      color: rgba(0,0,0,0.72);
+      overflow: hidden;
+      padding: 1px;
+      text-align: center;
+      line-height: 1.1;
+      word-break: break-all;
+    }
+    .cell-empty  { background: #1a2332; }
+    .cell-buffer { background: #222d3d; }
+
+    /* Legend */
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .leg-item { display: flex; align-items: center; gap: 4px; font-size: 0.78rem; }
+    .leg-swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+    /* Mini list */
+    .mini-list { font-size: 0.8rem; padding-top: 6px; }
+    .mini-group-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 8px 0 4px;
+    }
+    .mini-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .mini-row:last-child { border-bottom: none; }
+    .mini-name { font-weight: 500; }
+    .mini-meta { color: var(--muted); font-size: 0.75rem; white-space: nowrap; margin-left: 8px; }
+
+    /* Unplaced */
+    .unplaced-item {
+      font-size: 0.85rem;
+      color: var(--danger);
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .unplaced-item:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+
+<h1>Minis Packer</h1>
+
+<div class="card">
+  <h2>Data Source</h2>
+  <label for="csvUrl">Google Sheets published CSV URL</label>
+  <input type="text" id="csvUrl"
+    placeholder="https://docs.google.com/spreadsheets/d/…/pub?output=csv"
+    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+  <button id="packBtn" onclick="run()">Pack Trays</button>
+  <div id="msg" class="msg"></div>
+
+  <details>
+    <summary>How to get the CSV URL</summary>
+    <div class="help-body">
+      <ol>
+        <li>Open your Google Sheet.</li>
+        <li>File → Share → Publish to web.</li>
+        <li>Set the dropdowns to <strong>your sheet tab</strong> and <strong>Comma-separated values (.csv)</strong>.</li>
+        <li>Click Publish, copy the URL, paste it above.</li>
+      </ol>
+      <br>
+      Required columns (exact names): <code>Name</code>, <code>Group</code>, <code>Footprint</code>, <code>Tray Depth</code>.<br>
+      Footprint format: <code>2x3</code>, <code>3x3</code>, etc. (rows × cols).<br>
+      Tray Depth values: <code>1.5</code>, <code>2</code>, or <code>3</code>.
+    </div>
+  </details>
+</div>
+
+<div id="results" style="display:none">
+  <div class="card">
+    <h2>Summary</h2>
+    <div class="stats">
+      <div class="stat"><div class="stat-n" id="sTotal">—</div><div class="stat-l">Minis</div></div>
+      <div class="stat"><div class="stat-n" id="sPacked">—</div><div class="stat-l">Packed</div></div>
+      <div class="stat"><div class="stat-n" id="sTrays">—</div><div class="stat-l">Trays used</div></div>
+    </div>
+  </div>
+  <div id="traysOut"></div>
+  <div id="unplacedCard" class="card" style="display:none">
+    <h2 style="color:var(--danger)">Could not place</h2>
+    <div id="unplacedList"></div>
+  </div>
+</div>
+
+<script>
+const ROWS = 15, COLS = 10;
+
+const TRAY_DEFS = [
+  { id: 'A', depth: 1.5, label: 'Tray A — 1.5"',        warn: false },
+  { id: 'B', depth: 3,   label: 'Tray B — 3"',           warn: false },
+  { id: 'C', depth: 3,   label: 'Tray C — 3"',           warn: false },
+  { id: 'D', depth: 2,   label: 'Tray D — 2" (avoid)',   warn: true  },
+  { id: 'E', depth: 2,   label: 'Tray E — 2" (avoid)',   warn: true  },
+];
+
+// ── Colors ─────────────────────────────────────────────────────────────────
+
+function buildPalette(n) {
+  // Evenly spaced hues, alternating light/sat to improve distinguishability
+  return Array.from({ length: n }, (_, i) => {
+    const hue = Math.round((i / Math.max(n, 1)) * 360);
+    const sat = i % 2 === 0 ? 62 : 55;
+    const lit = i % 3 === 0 ? 60 : i % 3 === 1 ? 52 : 67;
+    return `hsl(${hue},${sat}%,${lit}%)`;
+  });
+}
+
+// ── CSV parsing ─────────────────────────────────────────────────────────────
+
+function parseLine(s) {
+  const out = []; let cur = '', q = false;
+  for (const ch of s) {
+    if (ch === '"') { q = !q; continue; }
+    if (ch === ',' && !q) { out.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+function parseCSV(text) {
+  const [hdrLine, ...rest] = text.trim().split(/\r?\n/);
+  const hdrs = parseLine(hdrLine).map(h => h.trim().toLowerCase());
+  return rest.filter(Boolean).map(line => {
+    const vals = parseLine(line);
+    return Object.fromEntries(hdrs.map((h, i) => [h, (vals[i] ?? '').trim()]));
+  });
+}
+
+function parseMinis(rows) {
+  return rows.map((r, i) => {
+    const fp = (r.footprint || '1x1').toLowerCase().replace(/\s/g, '');
+    const [rh, rw] = fp.split('x').map(Number);
+    const depth = parseFloat(r['tray depth'] || '1.5') || 1.5;
+    return {
+      id: i,
+      name:  r.name  || `Mini ${i + 1}`,
+      group: r.group || 'Ungrouped',
+      rh: rh || 1,
+      rw: rw || 1,
+      depth,
+    };
+  }).filter(m => m.rh > 0 && m.rw > 0);
+}
+
+// ── Grid ───────────────────────────────────────────────────────────────────
+
+const mkGrid = () => Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+const cpGrid = g => g.map(r => [...r]);
+
+function canPlace(grid, r, c, h, w) {
+  if (r + h > ROWS || c + w > COLS) return false;
+  for (let dr = r; dr < r + h; dr++)
+    for (let dc = c; dc < c + w; dc++)
+      if (grid[dr][dc] !== null) return false;
+  return true;
+}
+
+function placeOnGrid(grid, r, c, h, w, id) {
+  // Mark mini's cells
+  for (let dr = r; dr < r + h; dr++)
+    for (let dc = c; dc < c + w; dc++)
+      grid[dr][dc] = id;
+
+  // Mark shared 1-cell buffer ring (within grid bounds, don't overwrite mini cells)
+  for (let dr = r - 1; dr <= r + h; dr++) {
+    for (let dc = c - 1; dc <= c + w; dc++) {
+      if (dr < 0 || dr >= ROWS || dc < 0 || dc >= COLS) continue;
+      if (grid[dr][dc] === null) grid[dr][dc] = 'buf';
+    }
+  }
+}
+
+function tryFit(grid, mini) {
+  const orientations = [[mini.rh, mini.rw]];
+  if (mini.rh !== mini.rw) orientations.push([mini.rw, mini.rh]);
+
+  for (const [h, w] of orientations)
+    for (let r = 0; r <= ROWS - h; r++)
+      for (let c = 0; c <= COLS - w; c++)
+        if (canPlace(grid, r, c, h, w)) {
+          placeOnGrid(grid, r, c, h, w, mini.id);
+          return { ok: true, r, c, h, w };
+        }
+
+  return { ok: false };
+}
+
+// ── Packing algorithm ───────────────────────────────────────────────────────
+
+function pack(minis) {
+  // Group minis by group name
+  const gmap = {};
+  for (const m of minis) (gmap[m.group] = gmap[m.group] || []).push(m);
+
+  // Sort groups: largest total footprint area first
+  const groups = Object.values(gmap).sort((a, b) =>
+    b.reduce((s, m) => s + m.rh * m.rw, 0) -
+    a.reduce((s, m) => s + m.rh * m.rw, 0)
+  );
+
+  // Within each group: largest footprint first
+  for (const g of groups) g.sort((a, b) => b.rh * b.rw - a.rh * a.rw);
+
+  const trays = TRAY_DEFS.map(t => ({ ...t, grid: mkGrid(), placements: [] }));
+  const unplaced = [];
+
+  for (const group of groups) {
+    let seated = false;
+
+    // Try to fit the entire group in a single tray (preserves group cohesion)
+    for (const tray of trays) {
+      if (!group.every(m => tray.depth >= m.depth)) continue;
+
+      const testGrid = cpGrid(tray.grid);
+      const newPlacements = [];
+      let allFit = true;
+
+      for (const mini of group) {
+        const res = tryFit(testGrid, mini);
+        if (res.ok) {
+          newPlacements.push({ mini, r: res.r, c: res.c, h: res.h, w: res.w });
+        } else {
+          allFit = false;
+          break;
+        }
+      }
+
+      if (allFit) {
+        tray.grid = testGrid;
+        tray.placements.push(...newPlacements);
+        seated = true;
+        break;
+      }
+    }
+
+    if (!seated) {
+      // Group too large for any single tray — place minis individually as overflow
+      for (const mini of group) {
+        let done = false;
+        for (const tray of trays) {
+          if (tray.depth < mini.depth) continue;
+          const res = tryFit(tray.grid, mini);
+          if (res.ok) {
+            tray.placements.push({ mini, r: res.r, c: res.c, h: res.h, w: res.w });
+            done = true;
+            break;
+          }
+        }
+        if (!done) unplaced.push(mini);
+      }
+    }
+  }
+
+  return { trays, unplaced };
+}
+
+// ── Render ──────────────────────────────────────────────────────────────────
+
+function render(trays, unplaced, minis) {
+  const groups = [...new Set(minis.map(m => m.group))];
+  const colors = buildPalette(groups.length);
+  const colorOf = g => colors[groups.indexOf(g)];
+
+  const usedTrays = trays.filter(t => t.placements.length > 0);
+
+  document.getElementById('sTotal').textContent  = minis.length;
+  document.getElementById('sPacked').textContent = minis.length - unplaced.length;
+  document.getElementById('sTrays').textContent  = usedTrays.length;
+
+  const container = document.getElementById('traysOut');
+  container.innerHTML = '';
+
+  for (const tray of usedTrays) {
+    // Build mini placement lookup: miniId → placement
+    const placed = {};
+    for (const p of tray.placements) placed[p.mini.id] = p;
+
+    const usedCells = tray.grid.flat().filter(v => v !== null && v !== 'buf').length;
+    const pct = Math.round(usedCells / (ROWS * COLS) * 100);
+
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    // Header
+    const hdr = document.createElement('div');
+    hdr.className = 'tray-hdr';
+    hdr.innerHTML = `
+      <span class="tray-name">${tray.label}</span>
+      <span class="tray-util">${usedCells}/${ROWS * COLS} cells · ${pct}%</span>
+    `;
+    card.appendChild(hdr);
+
+    if (tray.warn) {
+      const w = document.createElement('div');
+      w.className = 'tray-warn';
+      w.textContent = '⚠ Low-protection tray — used as overflow';
+      card.appendChild(w);
+    }
+
+    // Grid
+    const grid = document.createElement('div');
+    grid.className = 'tray-grid';
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const val = tray.grid[r][c];
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+
+        if (val === null) {
+          cell.classList.add('cell-empty');
+        } else if (val === 'buf') {
+          cell.classList.add('cell-buffer');
+        } else {
+          const p = placed[val];
+          cell.style.background = colorOf(p.mini.group);
+          // Show initials only in the top-left cell of each mini's footprint
+          if (r === p.r && c === p.c) {
+            cell.textContent = p.mini.name
+              .split(/\s+/).map(w => w[0]).join('').slice(0, 4).toUpperCase();
+          }
+        }
+        grid.appendChild(cell);
+      }
+    }
+    card.appendChild(grid);
+
+    // Legend
+    const groupsHere = [...new Set(tray.placements.map(p => p.mini.group))];
+    const leg = document.createElement('div');
+    leg.className = 'legend';
+    for (const g of groupsHere) {
+      const item = document.createElement('div');
+      item.className = 'leg-item';
+      item.innerHTML = `<div class="leg-swatch" style="background:${colorOf(g)}"></div>${g}`;
+      leg.appendChild(item);
+    }
+    card.appendChild(leg);
+
+    // Expandable mini list grouped by unit
+    const det = document.createElement('details');
+    const sum = document.createElement('summary');
+    sum.textContent = `${tray.placements.length} mini${tray.placements.length !== 1 ? 's' : ''} in this tray`;
+    det.appendChild(sum);
+
+    const list = document.createElement('div');
+    list.className = 'mini-list';
+
+    for (const g of groupsHere) {
+      const label = document.createElement('div');
+      label.className = 'mini-group-label';
+      label.style.color = colorOf(g);
+      label.textContent = g;
+      list.appendChild(label);
+
+      for (const p of tray.placements.filter(p => p.mini.group === g)) {
+        const row = document.createElement('div');
+        row.className = 'mini-row';
+        row.innerHTML = `
+          <span class="mini-name">${p.mini.name}</span>
+          <span class="mini-meta">${p.h}×${p.w} · row ${p.r + 1}, col ${p.c + 1}</span>
+        `;
+        list.appendChild(row);
+      }
+    }
+    det.appendChild(list);
+    card.appendChild(det);
+
+    container.appendChild(card);
+  }
+
+  // Unplaced minis
+  const uCard = document.getElementById('unplacedCard');
+  if (unplaced.length) {
+    uCard.style.display = '';
+    document.getElementById('unplacedList').innerHTML = unplaced.map(m =>
+      `<div class="unplaced-item">
+        ${m.name}
+        <span style="opacity:.6"> — ${m.group}, ${m.rh}×${m.rw}, needs ${m.depth}" tray</span>
+      </div>`
+    ).join('');
+  } else {
+    uCard.style.display = 'none';
+  }
+}
+
+// ── Entry point ─────────────────────────────────────────────────────────────
+
+async function run() {
+  const url = document.getElementById('csvUrl').value.trim();
+  const btn = document.getElementById('packBtn');
+
+  if (!url) { showMsg('Enter a CSV URL first.', 'err'); return; }
+
+  btn.disabled = true;
+  showMsg('Fetching sheet…', '');
+
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(
+      `HTTP ${resp.status} — check the URL and that the sheet is published to the web.`
+    );
+    const text = await resp.text();
+    const rows = parseCSV(text);
+    if (!rows.length) throw new Error('No data rows found. Is the sheet empty?');
+
+    const minis = parseMinis(rows);
+    if (!minis.length) throw new Error(
+      'No valid minis parsed. Required columns: Name, Group, Footprint, Tray Depth.'
+    );
+
+    showMsg(`Loaded ${minis.length} minis — packing…`, '');
+    const { trays, unplaced } = pack(minis);
+
+    render(trays, unplaced, minis);
+    document.getElementById('results').style.display = '';
+
+    if (unplaced.length) {
+      showMsg(
+        `${minis.length - unplaced.length} of ${minis.length} packed. ` +
+        `${unplaced.length} could not be placed — see below.`, 'err'
+      );
+    } else {
+      showMsg(`All ${minis.length} minis packed across ${trays.filter(t => t.placements.length).length} tray(s).`, 'ok');
+    }
+  } catch (e) {
+    showMsg(e.message, 'err');
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showMsg(text, type) {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.className = 'msg' + (type ? ' ' + type : '');
+}
+</script>
+</body>
+</html>
